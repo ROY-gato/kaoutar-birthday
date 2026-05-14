@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>For Kaoutar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #070707;
+  --gold: #d4af37;
+  --gold-light: #f0d68a;
+  --gold-dark: #a0852c;
+  --gold-glow: rgba(212, 175, 55, 0.4);
+  --text: #f5f5f5;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Playfair Display', serif;
+  user-select: none;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    radial-gradient(circle at 15% 20%, rgba(255,215,0,0.04) 1px, transparent 2px),
+    radial-gradient(circle at 50% 50%, rgba(255,215,0,0.03) 1px, transparent 2px),
+    radial-gradient(circle at 85% 75%, rgba(255,215,0,0.04) 1px, transparent 2px);
+  background-size: 6px 6px;
+}
+
+/* ═══════════════ STAGE 1: PUZZLE ═══════════════ */
+#puzzle-stage {
+  position: fixed; inset: 0; z-index: 10000;
+  background: radial-gradient(ellipse at center, #0f0f0f 0%, #070707 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: opacity 1.2s ease, visibility 1.2s ease;
+}
+#puzzle-stage.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+#puzzle-title {
+  font-family: 'Great Vibes', cursive;
+  font-size: 4rem; margin-bottom: 0.3rem;
+  background: linear-gradient(135deg,var(--gold-light),var(--gold),var(--gold-dark));
+  background-size: 300% 300%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shimmer 4s linear infinite;
+  filter: drop-shadow(0 0 20px var(--gold-glow));
+  position: relative; z-index: 10;
+}
+#puzzle-subtitle {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1rem; color: #b3b3b3;
+  letter-spacing: 2px; margin-bottom: 1.2rem; position: relative; z-index: 10;
+}
+#puzzle-container {
+  position: relative; z-index: 10;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr); gap: 4px;
+  width: 330px; height: 330px;
+  background: rgba(212,175,55,0.08);
+  border: 2px dashed rgba(212,175,55,0.3);
+  border-radius: 6px; padding: 4px;
+  box-shadow: 0 0 30px rgba(212,175,55,0.05);
+}
+.puzzle-cell {
+  width: 100%; height: 100%;
+  border: 1px dashed rgba(212,175,55,0.12);
+  border-radius: 2px; transition: background 0.3s ease;
+}
+.puzzle-cell.hover { background: rgba(212,175,55,0.12); }
+.puzzle-cell.correct { border-color: var(--gold); box-shadow: inset 0 0 10px rgba(212,175,55,0.2); }
+.puzzle-piece {
+  position: fixed; z-index: 10001; cursor: grab; border-radius: 4px;
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 12px rgba(212,175,55,0.3), 0 4px 12px rgba(0,0,0,0.5);
+  touch-action: none; will-change: transform, left, top;
+}
+.puzzle-piece:active { cursor: grabbing; }
+.puzzle-piece.dragging {
+  z-index: 10002;
+  box-shadow: 0 0 25px rgba(212,175,55,0.6), 0 8px 25px rgba(0,0,0,0.6);
+  transform: scale(1.05);
+}
+.puzzle-piece.placed {
+  cursor: default; pointer-events: none;
+  box-shadow: 0 0 8px rgba(212,175,55,0.2);
+  border-color: rgba(212,175,55,0.6);
+}
+.puzzle-piece.correct-flash { animation: correctFlash 0.5s ease; }
+@keyframes correctFlash {
+  0%,100% { box-shadow:0 0 12px rgba(212,175,55,0.3); }
+  50% { box-shadow:0 0 40px rgba(212,175,55,0.8),0 0 80px rgba(212,175,55,0.4); }
+}
+#puzzle-progress {
+  position: relative; z-index: 10; margin-top: 1rem;
+  font-family: 'Cormorant Garamond', serif;
+  color: var(--gold); font-size: 1rem;
+}
+#puzzle-progress span { color: var(--gold-light); font-weight: 600; }
+#puzzle-bg-particles { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+
+/* ═══════════════ CONGRATS ═══════════════ */
+#congrats {
+  position: fixed; inset: 0; z-index: 20000;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(10,10,10,0.95), #070707);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+#congrats.show { opacity: 1; pointer-events: auto; }
+#congrats h2 {
+  font-family: 'Great Vibes', cursive;
+  font-size: 4rem; margin-bottom: 0.5rem;
+  background: linear-gradient(135deg,var(--gold-light),var(--gold),var(--gold-dark));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 30px var(--gold-glow));
+}
+#congrats p {
+  font-family: 'Cormorant Garamond', serif;
+  color: var(--gold-light); font-size: 1.2rem; letter-spacing: 2px;
+}
+.continue-btn {
+  margin-top: 2rem; padding: 1rem 3rem;
+  border: 2px solid var(--gold);
+  background: rgba(0,0,0,0.6);
+  color: var(--gold-light);
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.1rem; cursor: pointer;
+  border-radius: 50px; letter-spacing: 3px;
+  box-shadow: 0 0 20px var(--gold-glow);
+  transition: all 0.3s ease;
+}
+.continue-btn:hover { box-shadow: 0 0 40px var(--gold-glow); transform: scale(1.05); }
+
+/* ═══════════════ STAGE 2: MAIN ═══════════════ */
+#content { display: none; }
+#content.visible { display: block; }
+
+#gallery {
+  position: relative; width: 100vw; height: 100vh;
+  overflow: hidden; z-index: 1;
+}
+
+/* ── LETTER ── */
+#letterWrap {
+  display: none;
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+}
+#letterWrap.show { display: block; }
+.letter-container {
+  max-width: 570px; width: 48vw;
+  padding: 2.4rem 2.8rem;
+  background: #111;
+  border: 2px solid #d4af37;
+  box-shadow: 0 0 60px rgba(212,175,55,0.3), 0 10px 40px rgba(0,0,0,0.8);
+  opacity: 0;
+}
+.letter-container.show { animation: letterAppear 0.8s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+@keyframes letterAppear {
+  0% { opacity: 0; transform: scale(0.85); }
+  100% { opacity: 1; transform: scale(1) rotate(-0.5deg); }
+}
+.letter-container .corner-deco {
+  position: absolute; width: 28px; height: 28px;
+  border-color: var(--gold); border-style: solid; opacity: 0.5;
+}
+.letter-container .corner-deco.tl { top:10px; left:10px; border-width:2px 0 0 2px; }
+.letter-container .corner-deco.tr { top:10px; right:10px; border-width:2px 2px 0 0; }
+.letter-container .corner-deco.bl { bottom:10px; left:10px; border-width:0 0 2px 2px; }
+.letter-container .corner-deco.br { bottom:10px; right:10px; border-width:0 2px 2px 0; }
+
+.letter-glow {
+  position: fixed; top:50%; left:50%;
+  transform: translate(-50%,-50%);
+  width: 75vw; height: 75vh;
+  background: radial-gradient(ellipse,rgba(212,175,55,0.06) 0%,transparent 70%);
+  pointer-events: none; z-index: 9998;
+  opacity: 0; transition: opacity 1.5s ease;
+}
+.letter-glow.show { opacity: 1; }
+
+/* Orbiting sparkles around letter */
+.letter-sparkle-ring {
+  position: fixed; top:50%; left:50%;
+  width: 0; height: 0; z-index: 9998;
+  pointer-events: none; opacity: 0;
+  transition: opacity 2s ease;
+}
+.letter-sparkle-ring.show { opacity: 1; }
+.orbit-sparkle {
+  position: absolute; border-radius: 50%;
+  animation: orbit linear infinite;
+}
+
+.letter-container p { margin: 0.45rem 0; line-height: 1.8; font-size: 1rem; }
+.letter-container .salutation {
+  font-family: 'Great Vibes', cursive;
+  font-size: 2.2rem; color: var(--gold-light);
+  text-shadow: 0 0 20px rgba(212,175,55,0.3);
+  margin-bottom: 0.6rem;
+}
+.letter-container .body-text {
+  color: #d4c48a; font-family: 'Cormorant Garamond', serif; font-style: italic; min-height: 1.2em;
+}
+.letter-container .body-text strong { color: var(--gold-light); font-style: normal; font-weight: 600; }
+.letter-container .divider {
+  text-align: center; color: var(--gold); opacity: 0.4;
+  font-size: 1.3rem; margin: 0.6rem 0; letter-spacing: 6px;
+}
+.letter-container .signature {
+  font-family: 'Great Vibes', cursive;
+  font-size: 2rem; color: var(--gold-light);
+  text-shadow: 0 0 20px rgba(212,175,55,0.3);
+  text-align: right; margin-top: 0.6rem;
+  cursor: pointer;
+}
+.typewriter-cursor {
+  display: inline-block; width: 2px; height: 1.1em;
+  background: var(--gold-light); margin-left: 2px;
+  animation: blink 0.7s step-end infinite;
+  vertical-align: text-bottom;
+}
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+
+
+/* ── PHOTOS ── */
+#photos .photo {
+  position: absolute; z-index: 3;
+  border: 3px solid var(--gold);
+  outline: 2px solid rgba(212,175,55,0.2);
+  outline-offset: 4px;
+  box-shadow: 0 0 15px rgba(212,175,55,0.2),0 0 30px rgba(212,175,55,0.1),0 6px 20px rgba(0,0,0,0.5);
+  border-radius: 4px; max-width: 16vw;
+  --rotation: 0deg;
+  opacity: 0; cursor: pointer;
+  transition: transform 0.4s ease, box-shadow 0.4s ease, opacity 0.6s ease;
+}
+#photos .photo.loaded { opacity: 1; animation: gentleFloat 4s ease-in-out infinite; }
+#photos .photo:hover {
+  transform: scale(1.15) rotate(0deg) !important;
+  z-index: 10;
+  box-shadow: 0 0 30px rgba(212,175,55,0.4),0 0 60px rgba(212,175,55,0.2);
+}
+#photos .photo.enlarged {
+  transition: all 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  transform: translate(-50%,-50%) scale(1.8) !important;
+  top: 50% !important; left: 50% !important;
+  z-index: 20 !important;
+  box-shadow: 0 0 50px rgba(212,175,55,0.5),0 0 100px rgba(212,175,55,0.2);
+}
+.photo-message {
+  position: fixed; z-index: 30;
+  background: rgba(13,13,13,0.95);
+  border: 1.5px solid var(--gold); padding: 1.2rem 1.8rem;
+  border-radius: 8px; max-width: 300px;
+  font-family: 'Cormorant Garamond', serif;
+  color: var(--gold-light); font-style: italic; font-size: 1.05rem;
+  text-align: center;
+  box-shadow: 0 0 30px rgba(212,175,55,0.2);
+  opacity: 0; pointer-events: none; transform: translateY(10px);
+  transition: all 0.5s ease;
+}
+.photo-message.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+/* ── OVERLAY ── */
+#overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.65); z-index: 15;
+  opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+}
+#overlay.show { opacity: 1; pointer-events: auto; }
+
+/* ── STARS / CONFETTI / SPARKLES / HEARTS ── */
+#stars, #confetti, #sparkles, #floating-hearts {
+  position: absolute; inset: 0;
+  pointer-events: none; z-index: 1; overflow: hidden;
+}
+.cursor-sparkle {
+  position: fixed; pointer-events: none; z-index: 99999;
+  border-radius: 50%;
+  animation: sparkleFade 0.8s ease-out forwards;
+}
+.heart-particle {
+  position: fixed; pointer-events: none; z-index: 50;
+  font-size: 1.5rem;
+  animation: heartFloat 2s ease-out forwards;
+}
+.heart-burst {
+  position: fixed; pointer-events: none; z-index: 100;
+  font-size: 2rem; animation: heartBurst 1.5s ease-out forwards;
+}
+
+/* ── WISH BTN ── */
+#wish-btn {
+  position: fixed; bottom: 30px; right: 30px; z-index: 8;
+  width: 55px; height: 55px; border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: rgba(0,0,0,0.6);
+  color: var(--gold-light); font-size: 1.4rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 15px var(--gold-glow);
+  transition: all 0.3s ease; opacity: 0;
+}
+#wish-btn.show { opacity: 1; }
+#wish-btn:hover { box-shadow: 0 0 30px var(--gold-glow); transform: scale(1.1); }
+
+.shooting-star {
+  position: fixed; pointer-events: none; z-index: 6;
+  width: 3px; height: 3px;
+  background: white; border-radius: 50%;
+  box-shadow: 0 0 6px 2px rgba(255,255,255,0.8), 0 0 20px 6px rgba(212,175,55,0.4);
+  animation: shootStar 1.5s ease-out forwards;
+}
+.shooting-star::after {
+  content: ''; position: absolute; top: 50%; right: 100%;
+  width: 80px; height: 1.5px;
+  background: linear-gradient(to left,rgba(255,255,255,0.6),transparent);
+  transform: translateY(-50%);
+}
+
+/* ── KEYFRAMES ── */
+@keyframes shimmer { 0%{background-position:0% 50%}100%{background-position:100% 50%} }
+@keyframes twinkle { 0%,100%{opacity:0.15;transform:scale(0.5)}50%{opacity:1;transform:scale(1.2)} }
+@keyframes fall { 0%{transform:translateY(-10vh) rotate(0deg);opacity:0}10%{opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0} }
+@keyframes gentleFloat { 0%,100%{transform:translateY(0) rotate(var(--rotation))}50%{transform:translateY(-8px) rotate(var(--rotation))} }
+@keyframes sparkleFade { 0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(0) translateY(-20px)} }
+@keyframes heartFloat { 0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-120px) scale(0)} }
+@keyframes heartBurst { 0%{opacity:1;transform:scale(0)}50%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(2) translateY(-50px)} }
+@keyframes shootStar { 0%{opacity:1;transform:translate(0,0)}70%{opacity:1}100%{opacity:0;transform:translate(-300px,300px)} }
+@keyframes orbit { from { transform: rotate(0deg) translateX(var(--orbit-r)) rotate(0deg); } to { transform: rotate(360deg) translateX(var(--orbit-r)) rotate(-360deg); } }
+
+@media (max-width:768px) {
+  #puzzle-title{font-size:2.5rem}
+  #puzzle-container{width:270px;height:270px}
+  .letter-container{width:88vw;padding:1.5rem}
+  .letter-container p{font-size:0.9rem;line-height:1.6}
+  .letter-container .salutation{font-size:1.6rem}
+  .letter-container .signature{font-size:1.4rem}
+  #photos .photo{max-width:28vw}
+  #wish-btn{bottom:20px;right:20px;width:45px;height:45px;font-size:1.1rem}
+}
+@media (max-width:480px) {
+  #puzzle-title{font-size:2rem}
+  #puzzle-container{width:220px;height:220px;gap:3px}
+  .letter-container{width:92vw;padding:1rem}
+  #photos .photo{max-width:35vw}
+}
+</style>
+</head>
+<body>
+
+<audio id="bg-audio" loop></audio>
+
+<!-- ═══ PUZZLE ═══ -->
+<div id="puzzle-stage">
+  <div id="puzzle-bg-particles"></div>
+  <h1 id="puzzle-title">Happy Birthday, Kaoutar</h1>
+  <p id="puzzle-subtitle">✦ Solve the puzzle to unlock your surprise ✦</p>
+  <div id="puzzle-container">
+    <div class="puzzle-cell" data-cell="0-0"></div>
+    <div class="puzzle-cell" data-cell="0-1"></div>
+    <div class="puzzle-cell" data-cell="0-2"></div>
+    <div class="puzzle-cell" data-cell="1-0"></div>
+    <div class="puzzle-cell" data-cell="1-1"></div>
+    <div class="puzzle-cell" data-cell="1-2"></div>
+    <div class="puzzle-cell" data-cell="2-0"></div>
+    <div class="puzzle-cell" data-cell="2-1"></div>
+    <div class="puzzle-cell" data-cell="2-2"></div>
+  </div>
+  <p id="puzzle-progress">Pieces: <span id="placed-count">0</span> / 9</p>
+</div>
+
+<!-- ═══ CONGRATS ═══ -->
+<div id="congrats">
+  <h2>✦ You did it! ✦</h2>
+  <p>Now let the celebration begin...</p>
+  <button class="continue-btn" id="continue-btn">✦ Continue ✦</button>
+</div>
+
+<!-- ═══ OVERLAY ═══ -->
+<div id="overlay"></div>
+
+<!-- ═══ MAIN CONTENT ═══ -->
+<div id="content">
+  <div id="stars"></div>
+  <div id="confetti"></div>
+  <div id="sparkles"></div>
+  <div id="floating-hearts"></div>
+
+  <div id="wish-btn" title="Make a wish">★</div>
+
+  <section id="gallery">
+    <div id="photos">
+      <img src="images/Hari pics/Weixin Image_20260512215555.png" alt="" class="photo" data-msg="You're one of a kind — never change!"/>
+      <img src="images/Hari pics/Weixin Image_20260512215624.png" alt="" class="photo" data-msg="Thanks for always having my back."/>
+      <img src="images/Hari pics/Weixin Image_20260512215627.png" alt="" class="photo" data-msg="Life's better with friends like you."/>
+      <img src="images/Hari pics/Weixin Image_20260512215629.png" alt="" class="photo" data-msg="You bring the best energy to every room."/>
+      <img src="images/Hari pics/Weixin Image_20260512215631.png" alt="" class="photo" data-msg="So glad we met — here's to more adventures!"/>
+      <img src="images/Hari pics/Weixin Image_20260512215633.png" alt="" class="photo" data-msg="Your vibe is unmatched, keep shining."/>
+      <img src="images/Hari pics/Weixin Image_20260512215651.png" alt="" class="photo" data-msg="Appreciate you more than you know."/>
+      <img src="images/Hari pics/Weixin Image_20260512215653.png" alt="" class="photo" data-msg="Cheers to you and the amazing person you are!"/>
+    </div>
+  </section>
+
+</div>
+
+<div class="letter-glow" id="letterGlow"></div>
+<div class="letter-sparkle-ring" id="sparkleRing"></div>
+<div id="letterWrap">
+  <div class="letter-container" id="letter">
+    <span class="corner-deco tl"></span>
+    <span class="corner-deco tr"></span>
+    <span class="corner-deco bl"></span>
+    <span class="corner-deco br"></span>
+    <p class="salutation">To Kaoutar,</p>
+    <p class="body-text" data-text="I may not always say everything perfectly, but I hope this little gift says enough: you are loved, appreciated, and deserve to feel special today and always."></p>
+    <p class="body-text" data-text="I hope you enjoy your cake and every quiet little happiness this day brings you."></p>
+    <p class="divider">◆ ◆ ◆</p>
+    <p class="body-text" data-text="Happy birthday."></p>
+    <p class="signature" id="sigH">✦ H ✦</p>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+const IMG = 'images/Hari pics/gala.png';
+const GRID = 3;
+const SNAP_DIST = 50;
+
+/* ═══════════════ MUSIC ═══════════════ */
+const MusicBox = {
+  ctx: null, playing: false, timer: null,
+  init() {
+    if (this.playing) return;
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this._master = this.ctx.createGain();
+      this._master.gain.setValueAtTime(0.2, this.ctx.currentTime);
+      this._master.connect(this.ctx.destination);
+      this.playing = true;
+      this.scheduleAll();
+    } catch(e) { console.log('Music error:', e); }
+  },
+  scheduleAll() {
+    if (!this.playing || !this.ctx) return;
+    const now = this.ctx.currentTime + 0.05;
+    const cycle = 16;
+    for (let c = 0; c < 3; c++) {
+      const t = now + c * cycle;
+      this.playChord([220,261.63,329.63], t, 4);
+      this.playChord([174.61,220,261.63], t + 4, 4);
+      this.playChord([261.63,329.63,392], t + 8, 4);
+      this.playChord([196,246.94,293.66], t + 12, 4);
+    }
+    this.timer = setTimeout(() => this.scheduleAll(), cycle * 2.5 * 1000);
+  },
+  playChord(freqs, time, dur) {
+    freqs.forEach((f, i) => {
+      [1, 2].forEach((oct) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.value = f * (oct === 1 ? 1 : 2);
+        const g = this.ctx.createGain();
+        const vol = oct === 1 ? (0.15 - i*0.03) : 0.035;
+        g.gain.setValueAtTime(0, time);
+        g.gain.linearRampToValueAtTime(vol, time + 0.3);
+        g.gain.linearRampToValueAtTime(vol*0.5, time + dur*0.5);
+        g.gain.linearRampToValueAtTime(0, time + dur + 0.2);
+        osc.connect(g);
+        g.connect(this._master);
+        osc.start(time);
+        osc.stop(time + dur + 0.5);
+      });
+    });
+  },
+  stop() {
+    this.playing = false;
+    if (this.timer) clearTimeout(this.timer);
+    if (this.ctx && this._master) this._master.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.3);
+  }
+};
+
+/* ═══════════════ PUZZLE ═══════════════ */
+(function Puzzle() {
+  const stage = document.getElementById('puzzle-stage');
+  const container = document.getElementById('puzzle-container');
+  const cells = document.querySelectorAll('.puzzle-cell');
+  const placedCount = document.getElementById('placed-count');
+  const congrats = document.getElementById('congrats');
+  const continueBtn = document.getElementById('continue-btn');
+  const content = document.getElementById('content');
+  const letter = document.getElementById('letter');
+  const letterWrap = document.getElementById('letterWrap');
+  const letterGlow = document.getElementById('letterGlow');
+  const sparkleRing = document.getElementById('sparkleRing');
+  const pieces = [];
+  let placed = 0, puzzleComplete = false;
+
+  function getCellPos(row, col) {
+    const rect = container.getBoundingClientRect();
+    const cw = rect.width / GRID, ch = rect.height / GRID;
+    return { x: rect.left + col*cw + cw/2, y: rect.top + row*ch + ch/2 };
+  }
+
+  function getCellSize() {
+    const first = document.querySelector('.puzzle-cell');
+    if (!first) return { w: 100, h: 100 };
+    const r = first.getBoundingClientRect();
+    return { w: r.width, h: r.height };
+  }
+
+  function createPieces() {
+    const img = new Image();
+    img.onload = () => {
+      const cs = getCellSize();
+      const fullW = cs.w * GRID, fullH = cs.h * GRID;
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          const piece = document.createElement('div');
+          piece.className = 'puzzle-piece';
+          piece.dataset.row = r; piece.dataset.col = c;
+          piece.style.width = cs.w + 'px'; piece.style.height = cs.h + 'px';
+          piece.style.backgroundImage = `url('${IMG}')`;
+          piece.style.backgroundSize = fullW + 'px ' + fullH + 'px';
+          piece.style.backgroundPosition = (-c*cs.w) + 'px ' + (-r*cs.h) + 'px';
+          piece.style.backgroundRepeat = 'no-repeat';
+          const gr = container.getBoundingClientRect();
+          const gcx = gr.left + gr.width/2, gcy = gr.top + gr.height/2;
+          const ringR = Math.max(gr.width, gr.height) * 0.65;
+          const idx2 = r * GRID + c;
+          const ang = (idx2 / (GRID*GRID)) * Math.PI * 2 + Math.random() * 0.3;
+          const rx = gcx + Math.cos(ang) * ringR + (Math.random()-0.5) * 50 - cs.w/2;
+          const ry = gcy + Math.sin(ang) * ringR + (Math.random()-0.5) * 50 - cs.h/2;
+          piece.style.left = rx + 'px'; piece.style.top = ry + 'px';
+          document.body.appendChild(piece);
+          pieces.push({ el: piece, row: r, col: c, placed: false });
+          setupDrag(piece, r, c);
+        }
+      }
+    };
+    img.onerror = () => {
+      const p = document.createElement('p');
+      p.textContent = '⚠ Could not load puzzle image. Check the file path.';
+      p.style.cssText = 'color:#ff6b6b;font-size:0.9rem;margin-top:0.5rem;z-index:10;position:relative;font-family:sans-serif;';
+      document.getElementById('puzzle-title').after(p);
+    };
+    img.src = IMG;
+  }
+
+  function setupDrag(el, row, col) {
+    let isDragging = false, origX, origY, offsetX, offsetY, hasMoved = false;
+    const onStart = (cx, cy) => {
+      if (el.classList.contains('placed') || puzzleComplete) return;
+      isDragging = true; hasMoved = false;
+      const r = el.getBoundingClientRect();
+      offsetX = cx - r.left; offsetY = cy - r.top;
+      origX = parseFloat(el.style.left); origY = parseFloat(el.style.top);
+      el.classList.add('dragging'); el.style.zIndex = 10002;
+    };
+    const onMove = (cx, cy) => {
+      if (!isDragging) return;
+      hasMoved = true;
+      el.style.left = (cx - offsetX) + 'px';
+      el.style.top = (cy - offsetY) + 'px';
+      const cp = getCellPos(row, col);
+      const d = Math.hypot(cx - cp.x, cy - cp.y);
+      cells.forEach(c => c.classList.remove('hover'));
+      if (d < SNAP_DIST * 2) {
+        const t = document.querySelector(`[data-cell="${row}-${col}"]`);
+        if (t) t.classList.add('hover');
+      }
+    };
+    const onEnd = () => {
+      if (!isDragging) return;
+      isDragging = false; el.classList.remove('dragging');
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width/2, cy = r.top + r.height/2;
+      const cp = getCellPos(row, col);
+      const d = Math.hypot(cx - cp.x, cy - cp.y);
+      cells.forEach(c => c.classList.remove('hover'));
+      if (d < SNAP_DIST) {
+        const cell = document.querySelector(`[data-cell="${row}-${col}"]`);
+        const cr = cell.getBoundingClientRect();
+        el.style.transition = 'left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease, border-color 0.3s ease';
+        el.style.left = cr.left + 'px'; el.style.top = cr.top + 'px';
+        el.style.width = cr.width + 'px'; el.style.height = cr.height + 'px';
+        el.style.borderColor = 'rgba(212,175,55,0.8)';
+        el.classList.add('placed', 'correct-flash');
+        el.style.pointerEvents = 'none'; el.style.zIndex = 10000;
+        const p = pieces.find(p => p.el === el);
+        if (p) p.placed = true;
+        cell.classList.add('correct');
+        placed++; placedCount.textContent = placed;
+        playChime();
+        if (placed >= GRID * GRID) { puzzleComplete = true; setTimeout(() => showCongrats(), 600); }
+      } else if (hasMoved) {
+        el.style.transition = 'left 0.4s ease, top 0.4s ease';
+        el.style.left = origX + 'px'; el.style.top = origY + 'px';
+        setTimeout(() => { el.style.transition = ''; }, 500);
+      }
+    };
+    el.addEventListener('mousedown', e => { e.preventDefault(); onStart(e.clientX, e.clientY); });
+    document.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+    document.addEventListener('mouseup', onEnd);
+    el.addEventListener('touchstart', e => { const t = e.touches[0]; onStart(t.clientX, t.clientY); }, { passive: true });
+    document.addEventListener('touchmove', e => { const t = e.touches[0]; onMove(t.clientX, t.clientY); }, { passive: true });
+    document.addEventListener('touchend', onEnd);
+  }
+
+  let _chimeCtx = null;
+  function playChime() {
+    try {
+      if (!_chimeCtx) _chimeCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = _chimeCtx;
+      [660, 880, 1100].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const g = ctx.createGain();
+        const t = ctx.currentTime + i * 0.08;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.12, t + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.4);
+      });
+    } catch(e) {}
+  }
+
+  function confettiBomb(count) {
+    for (let i = 0; i < count; i++) {
+      const c = document.createElement('span');
+      const w = 4 + Math.random()*10, h = w*(0.4 + Math.random()*0.4);
+      const cols = ['#d4af37','#f0d68a','#ffd700','#fff8dc','#c9a04e','#1a1a1a','#0d0d0d'];
+      const col = cols[Math.floor(Math.random()*cols.length)];
+      const a2 = Math.random()*Math.PI*2, d2 = 80 + Math.random()*350;
+      c.style.cssText = `position:fixed;width:${w}px;height:${h}px;left:calc(50% + ${Math.cos(a2)*d2}px);top:calc(50% + ${Math.sin(a2)*d2}px);background:${col};border-radius:${Math.random()>0.5?'50%':'2px'};box-shadow:0 0 ${w}px ${col};pointer-events:none;z-index:20001;opacity:0;transition:all 1.2s cubic-bezier(0.25,0.46,0.45,0.94);transform:scale(0)`;
+      document.body.appendChild(c);
+      requestAnimationFrame(() => {
+        c.style.opacity = '1';
+        c.style.transform = 'scale(1)';
+        setTimeout(() => { c.style.opacity = '0'; c.style.transform = 'scale(0) translateY(30px)'; setTimeout(() => c.remove(), 1500); }, 2000);
+      });
+    }
+  }
+
+  function showCongrats() {
+    congrats.classList.add('show');
+    confettiBomb(80);
+    continueBtn.addEventListener('click', () => {
+      MusicBox.init();
+      congrats.classList.remove('show');
+      stage.classList.add('hidden');
+      document.querySelectorAll('.puzzle-piece').forEach(p => p.remove());
+      setTimeout(() => {
+        content.classList.add('visible');
+        letterWrap.classList.add('show');
+        document.body.offsetHeight;
+        letter.classList.add('show');
+        letterGlow.classList.add('show');
+        MainContent.positionPhotos();
+        MainContent.staggerPhotos();
+        document.getElementById('wish-btn').classList.add('show');
+        setTimeout(() => { runTypewriter(); initSparkleRing(); }, 400);
+      }, 400);
+    }, { once: true });
+  }
+
+  setTimeout(() => createPieces(), 300);
+
+  // Puzzle bg particles
+  (function() {
+    const c = document.getElementById('puzzle-bg-particles');
+    const gs = ['#d4af37','#f0d68a','#a0852c','#fff8dc'];
+    for (let i = 0; i < 30; i++) {
+      const p = document.createElement('div');
+      const s = 2 + Math.random()*4;
+      p.style.cssText = `position:absolute;width:${s}px;height:${s}px;border-radius:50%;background:${gs[i%4]};top:${Math.random()*100}%;left:${Math.random()*100}%;opacity:0;box-shadow:0 0 ${s+3}px rgba(212,175,55,0.5);animation:sparkleFade ${2+Math.random()*3}s ease-out infinite;animation-delay:${Math.random()*4}s`;
+      c.appendChild(p);
+    }
+  })();
+})();
+
+/* ═══════════════ TYPEWRITER EFFECT ═══════════════ */
+function runTypewriter() {
+  const paragraphs = document.querySelectorAll('.letter-container .body-text[data-text]');
+  paragraphs.forEach((p, idx) => {
+    const text = p.dataset.text;
+    p.textContent = '';
+    const cursor = document.createElement('span');
+    cursor.className = 'typewriter-cursor';
+    p.appendChild(cursor);
+    let i = 0;
+    const speed = 25 + Math.random() * 15;
+    const delay = idx * 600;
+    function type() {
+      if (i < text.length) {
+        cursor.before(document.createTextNode(text[i]));
+        i++;
+        setTimeout(type, speed + (text[i-1] === '.' || text[i-1] === ',' ? 200 : 0));
+      } else {
+        cursor.remove();
+      }
+    }
+    setTimeout(type, delay + 300);
+  });
+}
+
+/* ═══════════════ SPARKLE RING ═══════════════ */
+function initSparkleRing() {
+  const ring = document.getElementById('sparkleRing');
+  setTimeout(() => ring.classList.add('show'), 300);
+  const count = 16;
+  const golds = ['#d4af37','#f0d68a','#fff8dc','#ffd700'];
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('div');
+    s.className = 'orbit-sparkle';
+    const size = 3 + Math.random() * 4;
+    const r = 180 + Math.random() * 60;
+    const dur = 6 + Math.random() * 4;
+    const delay = (i / count) * dur;
+    s.style.cssText = `width:${size}px;height:${size}px;background:${golds[i%4]};box-shadow:0 0 ${size+4}px ${golds[i%4]};--orbit-r:${r}px;animation-duration:${dur}s;animation-delay:-${delay}s`;
+    ring.appendChild(s);
+  }
+}
+
+/* ═══════════════ H SIGNATURE HEART BURST ═══════════════ */
+(function() {
+  const sig = document.getElementById('sigH');
+  sig.addEventListener('click', () => {
+    const rect = sig.getBoundingClientRect();
+    const cx = rect.left + rect.width/2, cy = rect.top + rect.height/2;
+    for (let i = 0; i < 30; i++) {
+      const h = document.createElement('div');
+      h.className = 'heart-burst';
+      h.textContent = ['♡','♥','♡'][Math.floor(Math.random()*3)];
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 60 + Math.random() * 150;
+      h.style.left = (cx + Math.cos(angle)*dist) + 'px';
+      h.style.top = (cy + Math.sin(angle)*dist) + 'px';
+      h.style.color = ['#d4af37','#ffd700','#f0d68a','#1a1a1a'][Math.floor(Math.random()*4)];
+      h.style.fontSize = (1.5 + Math.random()*2) + 'rem';
+      h.style.animationDuration = (1 + Math.random()*1.5) + 's';
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), 3000);
+    }
+  });
+})();
+
+/* ═══════════════ MAIN CONTENT ═══════════════ */
+const MainContent = {
+  positionPhotos() {
+    const photos = document.querySelectorAll('#photos .photo');
+    if (photos.length === 0) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    const cx = w/2, cy = h/2;
+    const radius = Math.min(w, h) * 0.52;
+    photos.forEach((img, i) => {
+      const angle = (i/photos.length)*Math.PI*2 - Math.PI/2;
+      const r = radius + (Math.random()-0.5)*20 + (i%2===0?15:-15);
+      let top = cy + Math.sin(angle)*r - 50;
+      let left = cx + Math.cos(angle)*r - 50;
+      top = Math.max(10, Math.min(h-160, top));
+      left = Math.max(10, Math.min(w-160, left));
+      img.style.top = (top/h*100) + '%';
+      img.style.left = (left/w*100) + '%';
+      img.style.setProperty('--rotation', '0deg');
+      img.style.animationDelay = (Math.random()*2) + 's';
+    });
+  },
+  staggerPhotos() {
+    const photos = document.querySelectorAll('#photos .photo');
+    photos.forEach((img, i) => setTimeout(() => img.classList.add('loaded'), 300 + i*120));
+  }
+};
+
+/* ─── PHOTO INTERACTIONS ─── */
+(function() {
+  const photos = document.querySelectorAll('#photos .photo');
+  const overlay = document.getElementById('overlay');
+  let msgEl = null;
+
+  photos.forEach((img) => {
+    img.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const was = img.classList.contains('enlarged');
+      photos.forEach(p => { p.classList.remove('enlarged'); p.style.animationPlayState = 'running'; });
+      overlay.classList.remove('show');
+      removeMsg();
+      if (!was) {
+        img.classList.add('enlarged');
+        img.style.animationPlayState = 'paused';
+        overlay.classList.add('show');
+        document.getElementById('letterWrap').classList.remove('show');
+        showMsg(img, e);
+        spawnHearts(img, 10);
+        // Extra sparkles
+        for (let i = 0; i < 15; i++) {
+          const s = document.createElement('div');
+          const sz = 3+Math.random()*5;
+          const rect = img.getBoundingClientRect();
+          s.style.cssText = `position:fixed;width:${sz}px;height:${sz}px;border-radius:50%;background:${['#d4af37','#f0d68a','#ffd700','#fff8dc'][Math.floor(Math.random()*4)]};left:${rect.left+Math.random()*rect.width}px;top:${rect.top+Math.random()*rect.height}px;pointer-events:none;z-index:25;box-shadow:0 0 ${sz+4}px rgba(212,175,55,0.6);opacity:1;transition:all 0.8s ease-out`;
+          document.body.appendChild(s);
+          requestAnimationFrame(() => { s.style.opacity='0'; s.style.transform='translateY(-30px)'; setTimeout(()=>s.remove(),1000); });
+        }
+      }
+    });
+    img.addEventListener('dblclick', () => spawnHearts(img, 25));
+    let ox, oy, drag = false;
+    img.addEventListener('mousedown', (e) => {
+      if (img.classList.contains('enlarged')) return;
+      drag = true;
+      const r = img.getBoundingClientRect();
+      ox = e.clientX - r.left; oy = e.clientY - r.top;
+      img.style.transition = 'none';
+      img.style.animationPlayState = 'paused';
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!drag) return;
+      const g = document.getElementById('gallery').getBoundingClientRect();
+      img.style.left = `${((e.clientX - g.left - ox)/g.width)*100}%`;
+      img.style.top = `${((e.clientY - g.top - oy)/g.height)*100}%`;
+    });
+    document.addEventListener('mouseup', () => { if(drag){drag=false;img.style.transition='';img.style.animationPlayState='running';} });
+    img.addEventListener('dragstart', e => e.preventDefault());
+  });
+  overlay.addEventListener('click', () => {
+    photos.forEach(p => { p.classList.remove('enlarged'); p.style.animationPlayState = 'running'; });
+    overlay.classList.remove('show'); removeMsg();
+    document.getElementById('letterWrap').classList.add('show');
+  });
+  function showMsg(img, e) {
+    removeMsg();
+    const msg = img.dataset.msg || 'You are loved.';
+    msgEl = document.createElement('div');
+    msgEl.className = 'photo-message show';
+    msgEl.textContent = '♡ ' + msg;
+    msgEl.style.left = Math.min(e.clientX, window.innerWidth-320) + 'px';
+    msgEl.style.top = Math.max(20, e.clientY-80) + 'px';
+    document.body.appendChild(msgEl);
+    setTimeout(() => {
+      if (msgEl) { msgEl.classList.remove('show'); setTimeout(() => { if(msgEl) msgEl.remove(); msgEl=null; }, 500); }
+    }, 3000);
+  }
+  function removeMsg() { if(msgEl) { msgEl.remove(); msgEl = null; } }
+  function spawnHearts(el, count) {
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left+rect.width/2, cy = rect.top+rect.height/2;
+    const syms = ['♡','♥','♡'];
+    for (let i = 0; i < count; i++) {
+      const h = document.createElement('div');
+      h.className = 'heart-particle';
+      h.textContent = syms[Math.floor(Math.random()*syms.length)];
+      h.style.left = (cx+(Math.random()-0.5)*100) + 'px';
+      h.style.top = (cy+(Math.random()-0.5)*60) + 'px';
+      h.style.color = ['#d4af37','#ffd700','#f0d68a','#1a1a1a'][Math.floor(Math.random()*4)];
+      h.style.fontSize = (1+Math.random()*1.5)+'rem';
+      h.style.animationDuration = (1.5+Math.random()*1)+'s';
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), 3000);
+    }
+  }
+})();
+
+/* ─── SHOOTING STAR / WISH ─── */
+(function() {
+  const btn = document.getElementById('wish-btn');
+  const wishes = ['May all your dreams come true.','Wishing you a year of pure joy.','May happiness follow you everywhere.','Here\'s to a year of beautiful moments.','May you always shine this bright.','Wishing you love, laughter, and cake.'];
+  btn.addEventListener('click', () => {
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => {
+        const star = document.createElement('div');
+        star.className = 'shooting-star';
+        star.style.top = (30+Math.random()*40)+'%';
+        star.style.left = (60+Math.random()*35)+'%';
+        star.style.animationDuration = (1+Math.random()*1)+'s';
+        document.body.appendChild(star);
+        setTimeout(() => star.remove(), 3000);
+      }, i*150);
+    }
+    for (let i = 0; i < 20; i++) {
+      setTimeout(() => {
+        const s = document.createElement('div');
+        const sz = 2+Math.random()*4;
+        s.style.cssText = `position:fixed;width:${sz}px;height:${sz}px;border-radius:50%;background:${['#d4af37','#f0d68a','#fff8dc','#ffd700'][Math.floor(Math.random()*4)]};left:${Math.random()*100}%;top:${Math.random()*100}%;pointer-events:none;z-index:100;opacity:1;transform:scale(0);transition:all 0.6s ease-out;box-shadow:0 0 ${sz+6}px rgba(212,175,55,0.6)`;
+        document.body.appendChild(s);
+        requestAnimationFrame(() => { s.style.opacity='0'; s.style.transform='scale(1.5) translateY(-20px)'; setTimeout(()=>s.remove(),800); });
+      }, i*60);
+    }
+    const wish = wishes[Math.floor(Math.random()*wishes.length)];
+    const el = document.createElement('div');
+    el.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:200;font-family:'Great Vibes',cursive;font-size:2.5rem;color:var(--gold-light);text-shadow:0 0 30px rgba(212,175,55,0.5);background:rgba(0,0,0,0.85);padding:1.5rem 3rem;border:1px solid var(--gold);border-radius:10px;opacity:0;transition:opacity 0.8s ease;text-align:center;pointer-events:none;`;
+    el.textContent = '✨ ' + wish;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => { el.style.opacity = '1'; });
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 1000); }, 4000);
+  });
+})();
+
+/* ═══════════════ BACKGROUND EFFECTS ═══════════════ */
+(function(count=250) {
+  const c = document.getElementById('stars'); if(!c)return;
+  const gs=['#d4af37','#f0d68a','#fff8dc','#fff','#c9a04e'];
+  for(let i=0;i<count;i++){const s=document.createElement('span');const sz=1+Math.random()*3.5;const col=gs[Math.floor(Math.random()*gs.length)];s.style.cssText=`position:absolute;width:${sz}px;height:${sz}px;border-radius:50%;background:${col};top:${Math.random()*100}%;left:${Math.random()*100}%;box-shadow:0 0 ${sz+2}px ${col};opacity:${0.2+Math.random()*0.5};animation:twinkle ${2+Math.random()*4}s ease-in-out infinite;animation-delay:${Math.random()*6}s`;c.appendChild(s);}
+})();
+(function(count=90) {
+  const c=document.getElementById('confetti');if(!c)return;
+  const cols=['#d4af37','#f0d68a','#a0852c','#ffd700','#fff8dc','#c9a04e','#b8860b','#1a1a1a','#0d0d0d'];
+  for(let i=0;i<count;i++){const p=document.createElement('span');const w=4+Math.random()*10;const h=w*(0.3+Math.random()*0.5);const col=cols[Math.floor(Math.random()*cols.length)];const shape=Math.random();let ex='';if(shape<0.33)ex='border-radius:50%';else if(shape<0.66)ex='clip-path:polygon(50% 0%,100% 100%,0% 100%)';p.style.cssText=`position:absolute;width:${w}px;height:${h}px;top:-10vh;left:${Math.random()*100}%;background:${col};box-shadow:0 0 ${w}px ${col};${ex};opacity:0;transform-origin:center;animation:fall ${6+Math.random()*8}s linear infinite;animation-delay:${Math.random()*15}s`;c.appendChild(p);}
+})();
+(function(count=45) {
+  const c=document.getElementById('sparkles');if(!c)return;
+  const gs=['#d4af37','#f0d68a','#fff8dc','#ffd700'];
+  for(let i=0;i<count;i++){const s=document.createElement('span');const sz=2+Math.random()*5;s.style.cssText=`position:absolute;width:${sz}px;height:${sz}px;border-radius:50%;background:${gs[i%4]};top:${Math.random()*100}%;left:${Math.random()*100}%;box-shadow:0 0 ${sz+6}px rgba(212,175,55,0.6);opacity:0;animation:sparkleFade ${4+Math.random()*6}s ease-in-out infinite;animation-delay:${Math.random()*10}s`;c.appendChild(s);}
+})();
+(function() {
+  let last=0;const gs=['#d4af37','#f0d68a','#fff8dc','#ffd700','#c9a04e'];
+  document.addEventListener('mousemove',e=>{const n=Date.now();if(n-last<35)return;last=n;const s=document.createElement('div');const sz=3+Math.random()*5;s.className='cursor-sparkle';s.style.cssText=`left:${e.clientX}px;top:${e.clientY}px;width:${sz}px;height:${sz}px;background:${gs[Math.floor(Math.random()*gs.length)]};box-shadow:0 0 ${sz+4}px rgba(212,175,55,0.6)`;document.body.appendChild(s);setTimeout(()=>s.remove(),900);});
+})();
+
+});
+</script>
+</body>
+</html>
